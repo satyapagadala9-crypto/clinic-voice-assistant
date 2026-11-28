@@ -1,0 +1,951 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f3f8f6">
+  <meta name="description" content="A voice-first clinic discovery and simulated appointment prototype for India.">
+  <title>Clinic Voice Assistant</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f3f8f6;
+      --surface: #ffffff;
+      --surface-soft: #eaf3ef;
+      --text: #152a25;
+      --muted: #526b63;
+      --line: #d6e4de;
+      --brand: #087f68;
+      --brand-dark: #056450;
+      --brand-soft: #d7f3e9;
+      --danger: #b42318;
+      --danger-soft: #fff0ee;
+      --warning: #815300;
+      --shadow: 0 12px 32px rgba(19, 57, 45, .08);
+      --radius: 22px;
+      --focus: #f2a900;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #101a18;
+        --surface: #192724;
+        --surface-soft: #223530;
+        --text: #eef8f4;
+        --muted: #b2c7bf;
+        --line: #344b43;
+        --brand: #54d6b4;
+        --brand-dark: #a0f0d9;
+        --brand-soft: #193f35;
+        --danger: #ffaaa3;
+        --danger-soft: #421f1d;
+        --warning: #f3ce78;
+        --shadow: 0 12px 32px rgba(0, 0, 0, .22);
+        --focus: #ffd166;
+      }
+    }
+    * { box-sizing: border-box; }
+    html { min-height: 100%; background: var(--bg); }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      background: radial-gradient(circle at 90% 0%, var(--brand-soft), transparent 28rem), var(--bg);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 18px;
+      line-height: 1.5;
+    }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+    .app-shell { max-width: 920px; margin: 0 auto; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 18px; }
+    .brand-lockup { display: flex; align-items: center; gap: 11px; min-width: 0; }
+    .brand-mark { display: grid; place-items: center; width: 46px; height: 46px; flex: 0 0 46px; border-radius: 15px; background: var(--brand); color: #fff; font-size: 25px; font-weight: 800; box-shadow: var(--shadow); }
+    .brand-title { margin: 0; font-size: 1.08rem; line-height: 1.2; letter-spacing: -.02em; }
+    .brand-subtitle { margin: 3px 0 0; color: var(--muted); font-size: .82rem; }
+    .prototype-badge { flex: 0 0 auto; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--warning); font-size: .72rem; font-weight: 900; letter-spacing: .1em; }
+    .hero, .panel, .chat-panel, .footer-panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+    .hero { padding: clamp(18px, 4vw, 30px); margin-bottom: 14px; overflow: hidden; }
+    .hero-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+    .state-indicator { display: inline-flex; align-items: center; gap: 9px; color: var(--muted); font-weight: 750; font-size: .82rem; }
+    .state-dot { width: 11px; height: 11px; background: #90a49c; border-radius: 50%; }
+    body[data-voice-state="listening"] .state-dot { background: #e33636; box-shadow: 0 0 0 0 rgba(227,54,54,.55); animation: pulse 1.2s infinite; }
+    body[data-voice-state="speaking"] .state-dot { background: #1689c8; animation: speakPulse 1s ease-in-out infinite alternate; }
+    body[data-voice-state="micDenied"] .state-dot, body[data-voice-state="unsupported"] .state-dot, body[data-voice-state="error"] .state-dot { background: var(--danger); }
+    @keyframes pulse { 70% { box-shadow: 0 0 0 12px rgba(227,54,54,0); } 100% { box-shadow: 0 0 0 0 rgba(227,54,54,0); } }
+    @keyframes speakPulse { to { transform: scale(1.5); opacity: .55; } }
+    .step-label { color: var(--muted); font-size: .78rem; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; text-align: right; }
+    h1 { margin: 0; max-width: 700px; font-size: clamp(1.55rem, 5vw, 2.25rem); line-height: 1.15; letter-spacing: -.04em; }
+    .hero-copy { margin: 11px 0 19px; color: var(--muted); max-width: 680px; }
+    .language-picker { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin-bottom: 13px; }
+    .language-button, .chip, .secondary-button, .clinic-button, .choice-button {
+      min-height: 54px; padding: 11px 14px; border: 1px solid var(--line); border-radius: 15px; color: var(--text); background: var(--surface-soft); font-weight: 760; transition: transform .12s ease, border-color .12s ease, background .12s ease;
+    }
+    .language-button { font-size: 1rem; }
+    .language-button[aria-pressed="true"] { border: 2px solid var(--brand); background: var(--brand-soft); color: var(--brand-dark); }
+    button:active { transform: scale(.985); }
+    .primary-button { width: 100%; min-height: 68px; border: 0; border-radius: 18px; background: var(--brand); color: #fff; font-size: 1.12rem; font-weight: 850; box-shadow: 0 8px 20px rgba(8,127,104,.18); }
+    @media (prefers-color-scheme: dark) { .primary-button { color: #08251d; } }
+    .primary-button:disabled { opacity: .5; cursor: not-allowed; }
+    .talk-subtext { margin: 9px 0 0; text-align: center; color: var(--muted); font-size: .82rem; }
+    .panel, .chat-panel { padding: 17px; margin-bottom: 14px; }
+    .section-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; font-size: 1rem; }
+    .section-heading small { color: var(--muted); font-size: .75rem; font-weight: 600; }
+    .chat-log { display: flex; flex-direction: column; gap: 11px; max-height: 340px; overflow-y: auto; padding: 2px 2px 5px; scroll-behavior: smooth; }
+    .message { max-width: 91%; padding: 11px 14px; border-radius: 17px; overflow-wrap: anywhere; white-space: pre-wrap; }
+    .message.assistant { align-self: flex-start; border: 1px solid var(--line); border-bottom-left-radius: 5px; background: var(--surface-soft); }
+    .message.user { align-self: flex-end; border-bottom-right-radius: 5px; background: var(--brand); color: #fff; }
+    @media (prefers-color-scheme: dark) { .message.user { color: #08251d; } }
+    .message-label { display: block; margin-bottom: 3px; opacity: .72; font-size: .68rem; font-weight: 850; letter-spacing: .06em; text-transform: uppercase; }
+    .interim-message { border: 1px dashed var(--brand) !important; color: var(--muted); font-style: italic; }
+    .options-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+    .chip { min-height: 56px; text-align: left; line-height: 1.25; }
+    .chip:hover, .language-button:hover, .secondary-button:hover, .clinic-button:hover, .choice-button:hover { border-color: var(--brand); }
+    .chip .chip-icon { display: block; margin-bottom: 3px; font-size: 1.13rem; }
+    .input-form { display: flex; gap: 8px; margin-top: 13px; }
+    .input-form input { width: 100%; min-width: 0; min-height: 56px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 15px; background: var(--bg); color: var(--text); }
+    .send-button { min-width: 86px; min-height: 56px; padding: 10px 13px; border: 0; border-radius: 15px; background: var(--brand); color: white; font-weight: 800; }
+    @media (prefers-color-scheme: dark) { .send-button { color: #08251d; } }
+    .action-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin: 14px 0; }
+    .secondary-button { min-height: 52px; padding: 9px 8px; font-size: 1rem; }
+    .secondary-button:disabled { opacity: .4; cursor: not-allowed; }
+    .clinic-list { display: grid; gap: 11px; }
+    .clinic-card { padding: 14px; border: 1px solid var(--line); border-radius: 17px; background: var(--bg); }
+    .clinic-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .clinic-card h3 { margin: 0; font-size: 1rem; line-height: 1.3; }
+    .sample-tag { flex: 0 0 auto; padding: 3px 8px; border-radius: 999px; background: #fff1cb; color: #714900; font-size: .67rem; font-weight: 900; letter-spacing: .06em; }
+    .clinic-meta { display: flex; flex-wrap: wrap; gap: 7px; margin: 10px 0; }
+    .meta-pill { padding: 5px 8px; border-radius: 9px; background: var(--surface-soft); color: var(--muted); font-size: .9rem; font-weight: 700; }
+    .clinic-detail { margin: 0 0 11px; color: var(--muted); font-size: 1rem; }
+    .clinic-button, .choice-button { width: 100%; min-height: 52px; background: var(--brand-soft); color: var(--brand-dark); border-color: transparent; text-align: center; }
+    .alert-panel { margin-bottom: 14px; padding: 19px; border: 2px solid var(--danger); border-radius: 20px; background: var(--danger-soft); color: var(--text); }
+    .alert-panel h2 { margin: 0 0 8px; color: var(--danger); font-size: 1.25rem; }
+    .alert-panel p { margin: 0 0 13px; }
+    .emergency-link { display: inline-flex; min-height: 54px; align-items: center; justify-content: center; padding: 11px 20px; border-radius: 14px; background: var(--danger); color: #fff; text-decoration: none; font-weight: 900; }
+    .success-panel { padding: 18px; border: 1px solid var(--brand); border-radius: 18px; background: var(--brand-soft); }
+    .success-panel h2 { margin: 0 0 5px; color: var(--brand-dark); }
+    .booking-code { display: inline-block; margin: 7px 0 12px; padding: 8px 12px; border: 1px dashed var(--brand); border-radius: 10px; color: var(--brand-dark); font-weight: 900; letter-spacing: .08em; }
+    .simulated-message { margin-top: 13px; padding: 13px; border: 1px dashed var(--muted); border-radius: 14px; background: var(--surface); }
+    .simulated-message strong { display: block; margin-bottom: 6px; font-size: .82rem; }
+    .simulated-message p { margin: 0; color: var(--muted); white-space: pre-wrap; }
+    .footer-panel { padding: 13px 15px; color: var(--muted); font-size: .78rem; text-align: center; }
+    .footer-panel p { margin: 0; }
+    .hidden { display: none !important; }
+    .voice-note { margin: 9px 0 0; color: var(--muted); font-size: .8rem; text-align: center; }
+    .muted-note { color: var(--muted); font-size: .85rem; }
+    @media (min-width: 700px) {
+      body { padding-top: 28px; }
+      .topbar { margin-bottom: 22px; }
+      .hero { padding: 30px 34px; }
+      .panel, .chat-panel { padding: 21px; }
+      .chat-log { max-height: 390px; }
+      .options-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .clinic-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .clinic-card { display: flex; flex-direction: column; }
+      .clinic-button { margin-top: auto; }
+    }
+    @media (max-width: 380px) {
+      body { padding-left: 10px; padding-right: 10px; }
+      .brand-subtitle { display: none; }
+      .prototype-badge { font-size: .65rem; }
+      .language-picker { gap: 6px; }
+      .language-button { padding: 9px 5px; font-size: .82rem; }
+      .action-row { gap: 6px; }
+      .secondary-button { font-size: .86rem; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+  </style>
+</head>
+<body data-voice-state="idle">
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand-lockup">
+        <div class="brand-mark" aria-hidden="true">✚</div>
+        <div>
+          <p class="brand-title">Clinic Voice Assistant</p>
+          <p class="brand-subtitle" id="brandSubtitle">A simpler way to find a clinic</p>
+        </div>
+      </div>
+      <span class="prototype-badge">PROTOTYPE</span>
+    </header>
+
+    <main>
+      <section class="hero" aria-labelledby="screenTitle">
+        <div class="hero-top">
+          <div class="state-indicator" role="status" aria-live="polite" aria-atomic="true">
+            <span class="state-dot" aria-hidden="true"></span><span id="voiceStatus">Ready</span>
+          </div>
+          <span class="step-label" id="stepLabel">Language</span>
+        </div>
+        <h1 id="screenTitle">Find a nearby clinic by speaking</h1>
+        <p class="hero-copy" id="screenDescription">Choose a language, then tell me what kind of appointment you need.</p>
+        <div class="language-picker" id="languagePicker" aria-label="Choose language">
+          <button class="language-button" type="button" data-language="hi" aria-pressed="false">हिन्दी</button>
+          <button class="language-button" type="button" data-language="en" aria-pressed="false">English</button>
+          <button class="language-button" type="button" data-language="hinglish" aria-pressed="false">Hinglish</button>
+        </div>
+        <button class="primary-button" id="talkButton" type="button">🎙️ Talk to find a clinic</button>
+        <p class="talk-subtext" id="talkSubtext">You can speak or use the buttons and text box below.</p>
+      </section>
+
+      <section class="alert-panel hidden" id="emergencyAlert" role="alert" aria-live="assertive">
+        <h2 id="emergencyTitle">Emergency warning</h2>
+        <p id="emergencyText">This may be an emergency. I can't book appointments for this. Please call 112 now or go to the nearest emergency department.</p>
+        <a class="emergency-link" href="tel:112" id="emergencyLink">Call 112 now</a>
+      </section>
+
+      <section class="chat-panel" aria-labelledby="conversationHeading">
+        <h2 class="section-heading" id="conversationHeading"><span id="conversationTitle">Conversation</span><small id="conversationHint">Your answers stay in this session</small></h2>
+        <div class="chat-log" id="chatLog" aria-live="polite" aria-relevant="additions text" aria-atomic="false">
+          <div class="message assistant"><span class="message-label">Assistant</span><span id="welcomeMessage">Namaste! Choose Hindi, English or Hinglish to begin.</span></div>
+        </div>
+      </section>
+
+      <section class="panel" id="interactionPanel" aria-label="Answer options">
+        <h2 class="section-heading"><span id="optionsTitle">Choose a language to begin</span><small id="optionsHint">Tap an option or speak</small></h2>
+        <div id="dynamicOptions"></div>
+        <form class="input-form" id="inputForm">
+          <label class="hidden" for="textAnswer" id="inputLabel">Or type here</label>
+          <input id="textAnswer" type="text" autocomplete="off" enterkeyhint="send" placeholder="Or type here…" aria-label="Or type here">
+          <button class="send-button" type="submit" id="sendButton">Send</button>
+        </form>
+      </section>
+
+      <div class="action-row" aria-label="Flow controls">
+        <button class="secondary-button" id="undoButton" type="button" disabled>↶ Undo last answer</button>
+        <button class="secondary-button" id="cancelButton" type="button">Cancel</button>
+        <button class="secondary-button" id="restartButton" type="button">Restart</button>
+      </div>
+    </main>
+
+    <footer class="footer-panel"><p id="footerDisclaimer">Prototype with sample clinics. No real booking or message is sent. Not medical advice.</p></footer>
+  </div>
+
+  <script>
+    'use strict';
+
+    // All user-facing copy lives here so each supported language has a complete UI and voice path.
+    const COPY = {
+      en: {
+        brandSubtitle: 'A simpler way to find a clinic', ready: 'Ready', listening: 'Listening… speak now', speaking: 'Speaking…', micDenied: 'Microphone permission denied', unsupported: 'Speech recognition not supported', speechError: 'Speech error', languageStep: 'Language',
+        titleLanguage: 'Find a nearby clinic by speaking', descLanguage: 'Choose a language, then tell me what kind of appointment you need.', talk: '🎙️ Talk to find a clinic', talkSub: 'You can speak or use the buttons and text box below.', conversation: 'Conversation', conversationHint: 'Your answers stay in this session', optionsLanguage: 'Choose a language to begin', optionsHint: 'Tap an option or speak', type: 'Or type here…', send: 'Send', undo: '↶ Undo last answer', cancel: 'Cancel', restart: 'Restart', footer: 'Prototype with sample clinics. No real booking or message is sent. Not medical advice.',
+        chooseLanguage: 'Please say Hindi, English or Hinglish, or tap a language button.', greeting: 'Namaste. I can help you find and book a clinic. What kind of appointment do you need?',
+        reasonTitle: 'Reason for visit', reasonPrompt: 'What kind of appointment do you need? You can describe the reason in your own words.', agePrompt: 'Is the appointment for a child, an adult or a senior? You can also say skip.', areaPrompt: 'Which area or 6-digit PIN code should I search near?', timePrompt: 'What day and time do you prefer? For example, today evening or tomorrow morning. You can say skip.', preferencePrompt: 'Would you prefer the nearest clinic or the lowest price? You can say skip.',
+        reviewPrompt: 'You are looking for a clinic near {area} for {reason}, {time}. Is that right?', reviewTitle: 'Check your details', yes: 'Yes', no: 'No', skip: 'Skip',
+        unclear: "Sorry, I didn't catch that. Could you say it again, or choose an option on screen?", retryPaused: 'Voice retries are paused. Please tap an option or type your answer.', micDeniedText: 'Microphone access is blocked. Allow microphone access in your browser settings, or use the buttons and text box to continue.', unsupportedText: 'This browser does not support speech recognition. You can still complete the prototype using the buttons and text box.', speechErrorText: 'Speech could not be started. Please try the microphone button again, or use the buttons and text box.',
+        ageTitle: 'Who is the appointment for?', areaTitle: 'Choose an area or enter a PIN code', timeTitle: 'Preferred day and time', preferenceTitle: 'Clinic preference', clinicResultsTitle: 'Sample clinics near you', clinicResultsIntro: 'Here are up to three SAMPLE clinics. Listings and slots are illustrative, not live.', chooseClinicPrompt: 'Say first, second or third, or say the clinic name. You can also tap a clinic card.', chooseClinic: 'Choose this clinic',
+        bookingReviewTitle: 'Confirm your selection', selectedPrompt: 'You selected {clinic}. The appointment slot is {slot} and the fee is ₹{price}. Shall I book it? Say yes or no.', bookYes: 'Yes, book it', bookNo: 'No, go back', successTitle: 'Appointment request confirmed', successText: 'Your prototype appointment request is confirmed. This is a simulation only.', bookingCode: 'Booking code', simulatedTitle: 'Simulated SMS / WhatsApp (prototype action, nothing sent)', emergencyTitle: 'Emergency warning', emergencyText: "This may be an emergency. I can't book appointments for this. Please call 112 now or go to the nearest emergency department.", emergencyLink: 'Call 112 now', emergencyChat: 'I heard a possible emergency keyword. I have stopped the clinic flow. Please call 112 now or go to the nearest emergency department.',
+        fever: 'Fever', cough: 'Cough / cold', stomach: 'Stomach pain', checkup: 'Check-up', child: 'Child', adult: 'Adult', senior: 'Senior', hanamkonda: 'Hanamkonda', kazipet: 'Kazipet', warangal: 'Warangal', pin: '506001', today: 'Today', tomorrow: 'Tomorrow', morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening', nearest: 'Nearest', lowest: 'Lowest price',
+        childFriendly: 'Paediatric-friendly', general: 'General clinic', distance: '{distance} km away', fee: '₹{price}', slot: '{day}, {part} · {clock}',
+        timeTodayEvening: 'today evening', timeTomorrowMorning: 'tomorrow morning', timeTodayMorning: 'today morning', timeTomorrowAfternoon: 'tomorrow afternoon', timeTodayAfternoon: 'today afternoon', timeTomorrowEvening: 'tomorrow evening', timeFlexible: 'any available time',
+        clinicOne: 'GreenCare Family Clinic', clinicTwo: 'Hanamkonda Health Point', clinicThree: 'Sri Sai Children & General Clinic', clinicFour: 'Warangal City Care', clinicFive: 'Aarogyam Community Clinic',
+        assistant: 'Assistant', you: 'You', noAnswer: 'No answer yet', cancelled: 'The current search was cancelled. Choose a language or restart to begin again.', restarted: 'Let us start again. What kind of appointment do you need?', notBooked: 'No booking has been made.',
+        languageHindi: 'Hindi', languageEnglish: 'English', languageHinglish: 'Hinglish',
+        promptLabelReason: 'Reason', promptLabelAge: 'Age group', promptLabelArea: 'Area / PIN', promptLabelTime: 'Preferred time', promptLabelPreference: 'Preference'
+      },
+      hi: {
+        brandSubtitle: 'नज़दीकी क्लिनिक ढूँढने का आसान तरीका', ready: 'तैयार', listening: 'सुन रहा हूँ… बोलिए', speaking: 'बोल रहा हूँ…', micDenied: 'माइक्रोफ़ोन की अनुमति नहीं मिली', unsupported: 'इस ब्राउज़र में वॉइस सुविधा उपलब्ध नहीं है', speechError: 'वॉइस में समस्या', languageStep: 'भाषा',
+        titleLanguage: 'बोलकर नज़दीकी क्लिनिक खोजें', descLanguage: 'भाषा चुनें, फिर बताएं कि आपको किस तरह की अपॉइंटमेंट चाहिए।', talk: '🎙️ क्लिनिक खोजने के लिए बोलें', talkSub: 'आप बोल सकते हैं या नीचे दिए बटन और टेक्स्ट बॉक्स का उपयोग कर सकते हैं।', conversation: 'बातचीत', conversationHint: 'आपके जवाब इसी सेशन में रहेंगे', optionsLanguage: 'शुरू करने के लिए भाषा चुनें', optionsHint: 'विकल्प दबाएँ या बोलें', type: 'यहाँ लिखें…', send: 'भेजें', undo: '↶ पिछला जवाब हटाएँ', cancel: 'रद्द करें', restart: 'फिर शुरू करें', footer: 'सैंपल क्लिनिक वाला प्रोटोटाइप। कोई असली बुकिंग या संदेश नहीं भेजा जाता। यह मेडिकल सलाह नहीं है।',
+        chooseLanguage: 'कृपया हिंदी, इंग्लिश या हिंग्लिश बोलें, या भाषा का बटन दबाएँ।', greeting: 'नमस्ते। मैं आपको क्लिनिक खोजने और अपॉइंटमेंट लेने में मदद कर सकता हूँ। आपको किस तरह की अपॉइंटमेंट चाहिए?',
+        reasonTitle: 'मिलने का कारण', reasonPrompt: 'आपको किस तरह की अपॉइंटमेंट चाहिए? कारण अपने शब्दों में बताइए।', agePrompt: 'यह अपॉइंटमेंट बच्चे, वयस्क या वरिष्ठ नागरिक के लिए है? आप छोड़ें भी कह सकते हैं।', areaPrompt: 'किस इलाके या 6 अंकों वाले पिन कोड के पास क्लिनिक खोजूँ?', timePrompt: 'आपको कौन-सा दिन और समय चाहिए? जैसे आज शाम या कल सुबह। आप छोड़ें भी कह सकते हैं।', preferencePrompt: 'आपको सबसे नज़दीकी क्लिनिक चाहिए या सबसे कम कीमत वाला? आप छोड़ें भी कह सकते हैं।',
+        reviewPrompt: 'आप {area} के पास {reason} के लिए {time} में क्लिनिक ढूँढ रहे हैं। क्या यह सही है?', reviewTitle: 'जानकारी जाँचें', yes: 'हाँ', no: 'नहीं', skip: 'छोड़ें',
+        unclear: 'माफ़ कीजिए, मैं समझ नहीं पाया। कृपया फिर से बोलें या स्क्रीन पर कोई विकल्प चुनें।', retryPaused: 'वॉइस की दोबारा कोशिश रोक दी गई है। कृपया विकल्प दबाएँ या जवाब लिखें।', micDeniedText: 'माइक्रोफ़ोन की अनुमति बंद है। ब्राउज़र सेटिंग में अनुमति दें, या बटन और टेक्स्ट बॉक्स से आगे बढ़ें।', unsupportedText: 'इस ब्राउज़र में स्पीच रिकग्निशन उपलब्ध नहीं है। आप बटन और टेक्स्ट बॉक्स से यह प्रोटोटाइप पूरा कर सकते हैं।', speechErrorText: 'वॉइस शुरू नहीं हो पाई। माइक्रोफ़ोन बटन फिर दबाएँ या बटन और टेक्स्ट बॉक्स का उपयोग करें।',
+        ageTitle: 'अपॉइंटमेंट किसके लिए है?', areaTitle: 'इलाका चुनें या पिन कोड लिखें', timeTitle: 'पसंदीदा दिन और समय', preferenceTitle: 'क्लिनिक की पसंद', clinicResultsTitle: 'आपके पास के सैंपल क्लिनिक', clinicResultsIntro: 'यहाँ अधिकतम तीन SAMPLE क्लिनिक हैं। जानकारी और समय केवल उदाहरण हैं, लाइव नहीं।', chooseClinicPrompt: 'पहला, दूसरा या तीसरा बोलें, या क्लिनिक का नाम बोलें। आप कार्ड भी दबा सकते हैं।', chooseClinic: 'यह क्लिनिक चुनें',
+        bookingReviewTitle: 'अपनी पसंद की पुष्टि करें', selectedPrompt: 'आपने {clinic} चुना है। अपॉइंटमेंट का समय {slot} है और फीस ₹{price} है। क्या मैं इसे बुक करूँ? हाँ या नहीं बोलें।', bookYes: 'हाँ, बुक करें', bookNo: 'नहीं, वापस जाएँ', successTitle: 'अपॉइंटमेंट अनुरोध की पुष्टि हुई', successText: 'आपके प्रोटोटाइप अपॉइंटमेंट अनुरोध की पुष्टि हो गई है। यह केवल एक सिमुलेशन है।', bookingCode: 'बुकिंग कोड', simulatedTitle: 'सिम्युलेटेड SMS / WhatsApp (प्रोटोटाइप, कुछ भेजा नहीं गया)', emergencyTitle: 'आपातकालीन चेतावनी', emergencyText: 'यह आपातकाल हो सकता है। मैं इसके लिए अपॉइंटमेंट बुक नहीं कर सकता। कृपया अभी 112 पर कॉल करें या नज़दीकी इमरजेंसी विभाग जाएँ।', emergencyLink: 'अभी 112 पर कॉल करें', emergencyChat: 'आपातकाल से जुड़ा शब्द सुनाई दिया। मैंने क्लिनिक खोज रोक दी है। कृपया अभी 112 पर कॉल करें या नज़दीकी इमरजेंसी विभाग जाएँ।',
+        fever: 'बुखार', cough: 'खाँसी / जुकाम', stomach: 'पेट दर्द', checkup: 'सामान्य जाँच', child: 'बच्चा', adult: 'वयस्क', senior: 'वरिष्ठ नागरिक', hanamkonda: 'हनमकोंडा', kazipet: 'काज़ीपेट', warangal: 'वारंगल', pin: '506001', today: 'आज', tomorrow: 'कल', morning: 'सुबह', afternoon: 'दोपहर', evening: 'शाम', nearest: 'सबसे नज़दीक', lowest: 'सबसे कम कीमत',
+        childFriendly: 'बच्चों के अनुकूल', general: 'सामान्य क्लिनिक', distance: '{distance} किमी दूर', fee: '₹{price}', slot: '{day}, {part} · {clock}',
+        timeTodayEvening: 'आज शाम', timeTomorrowMorning: 'कल सुबह', timeTodayMorning: 'आज सुबह', timeTomorrowAfternoon: 'कल दोपहर', timeTodayAfternoon: 'आज दोपहर', timeTomorrowEvening: 'कल शाम', timeFlexible: 'कोई भी उपलब्ध समय',
+        clinicOne: 'ग्रीनकेयर फैमिली क्लिनिक', clinicTwo: 'हनमकोंडा हेल्थ पॉइंट', clinicThree: 'श्री साई चिल्ड्रेन और जनरल क्लिनिक', clinicFour: 'वारंगल सिटी केयर', clinicFive: 'आरोग्यम कम्युनिटी क्लिनिक',
+        assistant: 'सहायक', you: 'आप', noAnswer: 'अभी कोई जवाब नहीं', cancelled: 'मौजूदा खोज रद्द कर दी गई है। फिर शुरू करने के लिए भाषा चुनें या रीस्टार्ट दबाएँ।', restarted: 'चलिए फिर से शुरू करते हैं। आपको किस तरह की अपॉइंटमेंट चाहिए?', notBooked: 'कोई बुकिंग नहीं की गई है।',
+        languageHindi: 'हिंदी', languageEnglish: 'अंग्रेज़ी', languageHinglish: 'हिंग्लिश', promptLabelReason: 'कारण', promptLabelAge: 'उम्र समूह', promptLabelArea: 'इलाका / पिन', promptLabelTime: 'पसंदीदा समय', promptLabelPreference: 'पसंद'
+      },
+      hinglish: {
+        brandSubtitle: 'Nearby clinic find karne ka easy way', ready: 'Ready', listening: 'Listening… ab boliye', speaking: 'Bol raha hai…', micDenied: 'Microphone permission nahi mili', unsupported: 'Is browser mein speech recognition support nahi hai', speechError: 'Speech mein problem', languageStep: 'Language',
+        titleLanguage: 'Bolkar nearby clinic find karein', descLanguage: 'Language choose karein, phir batayein ki kis type ka appointment chahiye.', talk: '🎙️ Clinic find karne ke liye bolein', talkSub: 'Aap bol sakte hain ya neeche buttons aur text box use kar sakte hain.', conversation: 'Conversation', conversationHint: 'Aapke answers isi session mein rahenge', optionsLanguage: 'Start karne ke liye language choose karein', optionsHint: 'Option tap karein ya bolein', type: 'Yahan type karein…', send: 'Send', undo: '↶ Last answer undo karein', cancel: 'Cancel', restart: 'Restart', footer: 'Sample clinics wala prototype. Koi real booking ya message send nahi hota. Medical advice nahi hai.',
+        chooseLanguage: 'Hindi, English ya Hinglish boliye, ya language button tap karein.', greeting: 'Namaste. Main aapko clinic find karne aur appointment lene mein help kar sakta hoon. Kis type ka appointment chahiye?',
+        reasonTitle: 'Visit ka reason', reasonPrompt: 'Kis type ka appointment chahiye? Apna reason apne words mein batayein.', agePrompt: 'Appointment child, adult ya senior ke liye hai? Aap skip bhi bol sakte hain.', areaPrompt: 'Kis area ya 6-digit PIN code ke paas clinic search karoon?', timePrompt: 'Aapko kaunsa day aur time prefer hai? Jaise aaj shaam ya kal morning. Skip bhi bol sakte hain.', preferencePrompt: 'Aap nearest clinic prefer karenge ya lowest price? Skip bhi bol sakte hain.',
+        reviewPrompt: 'Aap {area} ke paas {reason} ke liye {time} mein clinic dhoondh rahe hain. Kya ye sahi hai?', reviewTitle: 'Apni details check karein', yes: 'Haan', no: 'Nahi', skip: 'Skip',
+        unclear: 'Sorry, mujhe samajh nahi aaya. Please phir se bolein, ya screen par option choose karein.', retryPaused: 'Voice retries pause kar diye hain. Please option tap karein ya answer type karein.', micDeniedText: 'Microphone access blocked hai. Browser settings mein permission allow karein, ya buttons aur text box se continue karein.', unsupportedText: 'Is browser mein speech recognition available nahi hai. Aap buttons aur text box se prototype complete kar sakte hain.', speechErrorText: 'Speech start nahi ho paayi. Mic button phir tap karein, ya buttons aur text box use karein.',
+        ageTitle: 'Appointment kiske liye hai?', areaTitle: 'Area choose karein ya PIN code type karein', timeTitle: 'Preferred day aur time', preferenceTitle: 'Clinic preference', clinicResultsTitle: 'Aapke paas sample clinics', clinicResultsIntro: 'Yeh maximum three SAMPLE clinics hain. Listings aur slots sirf example hain, live nahi.', chooseClinicPrompt: 'First, second ya third bolein, ya clinic ka naam bolein. Clinic card tap bhi kar sakte hain.', chooseClinic: 'Ye clinic choose karein',
+        bookingReviewTitle: 'Selection confirm karein', selectedPrompt: 'Aapne {clinic} select kiya hai. Appointment slot {slot} hai aur fee ₹{price} hai. Kya main book karoon? Haan ya nahi bolein.', bookYes: 'Haan, book karein', bookNo: 'Nahi, wapas jaayein', successTitle: 'Appointment request confirm ho gayi', successText: 'Aapka prototype appointment request confirm ho gaya hai. Ye sirf simulation hai.', bookingCode: 'Booking code', simulatedTitle: 'Simulated SMS / WhatsApp (prototype action, kuch send nahi hua)', emergencyTitle: 'Emergency warning', emergencyText: 'Ye emergency ho sakti hai. Main iske liye appointment book nahi kar sakta. Please abhi 112 call karein ya nearest emergency department jaayein.', emergencyLink: 'Abhi 112 call karein', emergencyChat: 'Emergency se related keyword suna. Maine clinic flow stop kar diya hai. Please abhi 112 call karein ya nearest emergency department jaayein.',
+        fever: 'Fever', cough: 'Cough / cold', stomach: 'Stomach pain', checkup: 'Check-up', child: 'Child', adult: 'Adult', senior: 'Senior', hanamkonda: 'Hanamkonda', kazipet: 'Kazipet', warangal: 'Warangal', pin: '506001', today: 'Aaj', tomorrow: 'Kal', morning: 'Morning', afternoon: 'Afternoon', evening: 'Shaam', nearest: 'Nearest', lowest: 'Lowest price',
+        childFriendly: 'Paediatric-friendly', general: 'General clinic', distance: '{distance} km away', fee: '₹{price}', slot: '{day}, {part} · {clock}',
+        timeTodayEvening: 'aaj shaam', timeTomorrowMorning: 'kal morning', timeTodayMorning: 'aaj morning', timeTomorrowAfternoon: 'kal afternoon', timeTodayAfternoon: 'aaj afternoon', timeTomorrowEvening: 'kal shaam', timeFlexible: 'koi bhi available time',
+        clinicOne: 'GreenCare Family Clinic', clinicTwo: 'Hanamkonda Health Point', clinicThree: 'Sri Sai Children & General Clinic', clinicFour: 'Warangal City Care', clinicFive: 'Aarogyam Community Clinic',
+        assistant: 'Assistant', you: 'You', noAnswer: 'Abhi koi answer nahi', cancelled: 'Current search cancel kar di gayi hai. Dobara start karne ke liye language choose karein ya restart tap karein.', restarted: 'Chaliye dobara start karte hain. Kis type ka appointment chahiye?', notBooked: 'Koi booking nahi hui hai.',
+        languageHindi: 'Hindi', languageEnglish: 'English', languageHinglish: 'Hinglish', promptLabelReason: 'Reason', promptLabelAge: 'Age group', promptLabelArea: 'Area / PIN', promptLabelTime: 'Preferred time', promptLabelPreference: 'Preference'
+      }
+    };
+
+    // Five illustrative clinics. They are deliberately local-feeling sample listings, not live providers.
+    const CLINICS = [
+      { id: 'green-care', nameKey: 'clinicOne', distance: 1.2, price: 300, pediatric: true, slots: [{ day: 'today', part: 'evening', clock: '18:30' }, { day: 'tomorrow', part: 'morning', clock: '09:30' }] },
+      { id: 'hanamkonda-health', nameKey: 'clinicTwo', distance: 2.0, price: 250, pediatric: false, slots: [{ day: 'today', part: 'evening', clock: '19:00' }, { day: 'tomorrow', part: 'afternoon', clock: '13:00' }] },
+      { id: 'sri-sai', nameKey: 'clinicThree', distance: 2.8, price: 400, pediatric: true, slots: [{ day: 'today', part: 'evening', clock: '18:00' }, { day: 'tomorrow', part: 'morning', clock: '10:30' }] },
+      { id: 'warangal-city', nameKey: 'clinicFour', distance: 4.1, price: 200, pediatric: false, slots: [{ day: 'today', part: 'afternoon', clock: '15:00' }, { day: 'tomorrow', part: 'evening', clock: '18:45' }] },
+      { id: 'aarogyam', nameKey: 'clinicFive', distance: 3.4, price: 350, pediatric: true, slots: [{ day: 'today', part: 'morning', clock: '11:00' }, { day: 'tomorrow', part: 'afternoon', clock: '14:15' }] }
+    ];
+
+    const EMERGENCY_KEYWORDS = [
+      'chest pain', "can't breathe", 'cannot breathe', 'cant breathe', 'difficulty breathing', 'not breathing', 'unconscious', 'seizure', 'stroke', 'heavy bleeding', 'severe bleeding', 'poison', 'overdose', 'suicide', 'self harm', 'accident',
+      'सीने में दर्द', 'सीने में तकलीफ', 'सांस', 'साँस', 'सांस नहीं', 'साँस नहीं', 'सांस लेने में', 'साँस लेने में', 'बेहोश', 'दौरा', 'खून', 'ज़हर', 'जहर', 'ओवरडोज', 'आत्महत्या', 'दुर्घटना',
+      'seene mein dard', 'seene me dard', 'saans', 'saans nahi', 'saans nahin', 'saans lene mein', 'behosh', 'daura', 'khoon', 'zeher', 'zahar', 'overdose', 'aatmahatya', 'durghatna'
+    ];
+
+    const state = {
+      language: null,
+      step: 'language',
+      data: { reason: '', ageGroup: '', area: '', time: { day: 'any', part: 'any' }, preference: 'skip' },
+      history: [],
+      visibleClinics: [],
+      selectedClinic: null,
+      bookingCode: '',
+      emergency: false,
+      cancelled: false,
+      failures: 0,
+      autoListen: true,
+      voiceState: 'idle',
+      recognition: null,
+      interimNode: null,
+      currentPrompt: '',
+      unsupportedAnnounced: false
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const languageConfig = {
+      en: { recognition: 'en-IN', voice: 'en-IN' },
+      hi: { recognition: 'hi-IN', voice: 'hi-IN' },
+      hinglish: { recognition: 'hi-IN', voice: 'en-IN' }
+    };
+    const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    function t(key, vars = {}) {
+      const lang = state.language || 'en';
+      let value = COPY[lang][key] ?? COPY.en[key] ?? key;
+      Object.entries(vars).forEach(([name, replacement]) => { value = value.replaceAll(`{${name}}`, String(replacement)); });
+      return value;
+    }
+    function normalize(value) {
+      return String(value || '').toLocaleLowerCase().normalize('NFKC').replace(/[’']/g, "'").replace(/[.,!?;:()[\]{}]/g, ' ').replace(/\s+/g, ' ').trim();
+    }
+    function isEmergency(value) {
+      const text = normalize(value);
+      return EMERGENCY_KEYWORDS.some((keyword) => text.includes(normalize(keyword)));
+    }
+    function addMessage(role, text, label) {
+      const node = document.createElement('div');
+      node.className = `message ${role}`;
+      const who = document.createElement('span');
+      who.className = 'message-label';
+      who.textContent = label || (role === 'user' ? t('you') : t('assistant'));
+      const body = document.createElement('span');
+      body.textContent = text;
+      node.append(who, body);
+      $('chatLog').appendChild(node);
+      $('chatLog').scrollTop = $('chatLog').scrollHeight;
+      return node;
+    }
+    function updateInterim(text) {
+      if (state.interimNode) state.interimNode.remove();
+      state.interimNode = null;
+      if (!text) return;
+      const node = document.createElement('div');
+      node.className = 'message assistant interim-message';
+      const label = document.createElement('span');
+      label.className = 'message-label';
+      label.textContent = t('you');
+      const body = document.createElement('span');
+      body.textContent = text;
+      node.append(label, body);
+      $('chatLog').appendChild(node);
+      $('chatLog').scrollTop = $('chatLog').scrollHeight;
+      state.interimNode = node;
+    }
+    function clearInterim() { if (state.interimNode) state.interimNode.remove(); state.interimNode = null; }
+    function setVoiceState(name, customText = '') {
+      state.voiceState = name;
+      document.body.dataset.voiceState = name;
+      const labels = { idle: t('ready'), listening: t('listening'), speaking: t('speaking'), micDenied: t('micDenied'), unsupported: t('unsupported'), error: t('speechError') };
+      $('voiceStatus').textContent = customText || labels[name] || t('ready');
+    }
+    function updateHeader() {
+      const isLanguage = state.step === 'language';
+      const screenTitles = { language: t('titleLanguage'), reason: t('reasonTitle'), age: t('ageTitle'), area: t('areaTitle'), time: t('timeTitle'), preference: t('preferenceTitle'), review: t('reviewTitle'), clinic_pick: t('clinicResultsTitle'), booking_confirm: t('bookingReviewTitle'), success: t('successTitle'), emergency: t('emergencyTitle'), cancelled: t('cancel') };
+      $('screenTitle').textContent = screenTitles[state.step] || t('titleLanguage');
+      const descriptions = {
+        language: t('descLanguage'),
+        reason: t('reasonPrompt'), age: t('agePrompt'), area: t('areaPrompt'), time: t('timePrompt'), preference: t('preferencePrompt'), review: t('reviewTitle'), clinic_pick: t('clinicResultsIntro'), booking_confirm: t('bookingReviewTitle'), success: t('successText'), emergency: t('emergencyText'), cancelled: t('cancelled')
+      };
+      $('screenDescription').textContent = descriptions[state.step] || t('descLanguage');
+      const stepLabel = { language: t('languageStep'), reason: t('promptLabelReason'), age: t('promptLabelAge'), area: t('promptLabelArea'), time: t('promptLabelTime'), preference: t('promptLabelPreference'), review: t('reviewTitle'), clinic_pick: t('clinicResultsTitle'), booking_confirm: t('bookingReviewTitle'), success: t('successTitle'), emergency: t('emergencyTitle'), cancelled: t('cancel') };
+      $('stepLabel').textContent = stepLabel[state.step] || '';
+      $('talkButton').textContent = t('talk');
+      $('talkSubtext').textContent = t('talkSub');
+      $('conversationTitle').textContent = t('conversation');
+      $('conversationHint').textContent = t('conversationHint');
+      $('sendButton').textContent = t('send');
+      $('textAnswer').placeholder = t('type');
+      $('textAnswer').setAttribute('aria-label', t('type'));
+      $('inputLabel').textContent = t('type');
+      $('languagePicker').setAttribute('aria-label', t('optionsLanguage'));
+      $('undoButton').textContent = t('undo');
+      $('cancelButton').textContent = t('cancel');
+      $('restartButton').textContent = t('restart');
+      $('brandSubtitle').textContent = t('brandSubtitle');
+      $('footerDisclaimer').textContent = t('footer');
+      $('languagePicker').querySelectorAll('button').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.language === state.language)));
+      $('undoButton').disabled = state.history.length === 0 || state.emergency;
+      $('talkButton').disabled = state.emergency || state.step === 'success' || state.step === 'cancelled';
+      $('inputForm').classList.toggle('hidden', state.emergency || state.step === 'success');
+      $('languagePicker').classList.toggle('hidden', state.emergency || state.step === 'success');
+      $('emergencyAlert').classList.toggle('hidden', !state.emergency);
+      $('emergencyTitle').textContent = t('emergencyTitle');
+      $('emergencyText').textContent = t('emergencyText');
+      $('emergencyLink').textContent = t('emergencyLink');
+    }
+    function setPanelTitle(title, hint = t('optionsHint')) {
+      const heading = $('interactionPanel').querySelector('.section-heading');
+      heading.children[0].textContent = title;
+      heading.children[1].textContent = hint;
+    }
+    function createButton(label, onClick, className = 'chip', ariaLabel = '') {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = className;
+      button.textContent = label;
+      if (ariaLabel) button.setAttribute('aria-label', ariaLabel);
+      button.addEventListener('click', onClick);
+      return button;
+    }
+    function option(label, value, icon = '') {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'chip';
+      button.textContent = icon ? `${icon} ${label}` : label;
+      button.addEventListener('click', () => handleAnswer(value, 'chip'));
+      return button;
+    }
+    function renderInteraction() {
+      const root = $('dynamicOptions');
+      root.replaceChildren();
+      if (state.emergency) { setPanelTitle(t('emergencyTitle')); return; }
+      const grid = document.createElement('div');
+      grid.className = 'options-grid';
+      switch (state.step) {
+        case 'language':
+          setPanelTitle(t('optionsLanguage'));
+          break;
+        case 'reason':
+          setPanelTitle(t('reasonTitle'));
+          grid.append(option(t('fever'), t('fever'), '🌡️'), option(t('cough'), t('cough'), '🤧'), option(t('stomach'), t('stomach'), '🩺'), option(t('checkup'), t('checkup'), '💚'));
+          root.append(grid);
+          break;
+        case 'age':
+          setPanelTitle(t('ageTitle'));
+          grid.append(option(t('child'), t('child')), option(t('adult'), t('adult')), option(t('senior'), t('senior')), option(t('skip'), t('skip')));
+          root.append(grid);
+          break;
+        case 'area':
+          setPanelTitle(t('areaTitle'));
+          grid.append(option(t('hanamkonda'), t('hanamkonda')), option(t('kazipet'), t('kazipet')), option(t('warangal'), t('warangal')), option('PIN 506001', '506001'));
+          root.append(grid);
+          break;
+        case 'time':
+          setPanelTitle(t('timeTitle'));
+          grid.append(option(t('today'), t('today')), option(t('tomorrow'), t('tomorrow')), option(t('morning'), t('morning')), option(t('afternoon'), t('afternoon')), option(t('evening'), t('evening')), option(t('skip'), t('skip')));
+          root.append(grid);
+          break;
+        case 'preference':
+          setPanelTitle(t('preferenceTitle'));
+          grid.append(option(t('nearest'), t('nearest')), option(t('lowest'), t('lowest')), option(t('skip'), t('skip')));
+          root.append(grid);
+          break;
+        case 'review':
+          setPanelTitle(t('reviewTitle'));
+          grid.append(option(t('yes'), t('yes')), option(t('no'), t('no')));
+          root.append(grid);
+          break;
+        case 'clinic_pick':
+          setPanelTitle(t('clinicResultsTitle'), t('optionsHint'));
+          root.append(renderClinicCards());
+          break;
+        case 'booking_confirm':
+          setPanelTitle(t('bookingReviewTitle'));
+          grid.append(option(t('bookYes'), t('yes')), option(t('bookNo'), t('no')));
+          root.append(grid);
+          break;
+        case 'success':
+          setPanelTitle(t('successTitle'));
+          root.append(renderSuccess());
+          break;
+        case 'cancelled':
+          setPanelTitle(t('cancel'));
+          root.append(createButton(t('restart'), restartFlow, 'choice-button'));
+          break;
+      }
+    }
+    function currentSlot(clinic) {
+      const time = state.data.time;
+      return [...clinic.slots].sort((a, b) => slotScore(b, time) - slotScore(a, time))[0];
+    }
+    function slotScore(slot, time) {
+      let score = 0;
+      if (time.day !== 'any' && slot.day === time.day) score += 2;
+      if (time.part !== 'any' && slot.part === time.part) score += 2;
+      return score;
+    }
+    function slotText(slot) {
+      const day = slot.day === 'today' ? t('today') : t('tomorrow');
+      return t('slot', { day, part: t(slot.part), clock: slot.clock });
+    }
+    function renderClinicCards() {
+      const list = document.createElement('div');
+      list.className = 'clinic-list';
+      state.visibleClinics.forEach((clinic, index) => {
+        const card = document.createElement('article');
+        card.className = 'clinic-card';
+        const top = document.createElement('div');
+        top.className = 'clinic-card-top';
+        const title = document.createElement('h3');
+        title.textContent = `${index + 1}. ${t(clinic.nameKey)}`;
+        const tag = document.createElement('span');
+        tag.className = 'sample-tag';
+        tag.textContent = 'SAMPLE';
+        top.append(title, tag);
+        const meta = document.createElement('div');
+        meta.className = 'clinic-meta';
+        const distance = document.createElement('span');
+        distance.className = 'meta-pill'; distance.textContent = t('distance', { distance: clinic.distance.toFixed(1) });
+        const fee = document.createElement('span');
+        fee.className = 'meta-pill'; fee.textContent = t('fee', { price: clinic.price });
+        meta.append(distance, fee);
+        const detail = document.createElement('p');
+        detail.className = 'clinic-detail';
+        detail.textContent = `${slotText(currentSlot(clinic))} · ${clinic.pediatric ? t('childFriendly') : t('general')}`;
+        const choose = createButton(`${t('chooseClinic')} · ${index + 1}`, () => handleAnswer(String(index + 1), 'chip'), 'clinic-button');
+        card.append(top, meta, detail, choose);
+        list.append(card);
+      });
+      return list;
+    }
+    function renderSuccess() {
+      const wrap = document.createElement('div');
+      wrap.className = 'success-panel';
+      const heading = document.createElement('h2'); heading.textContent = t('successTitle');
+      const text = document.createElement('p'); text.textContent = t('successText');
+      const codeLabel = document.createElement('strong'); codeLabel.textContent = `${t('bookingCode')}: `;
+      const code = document.createElement('span'); code.className = 'booking-code'; code.textContent = state.bookingCode;
+      const simulated = document.createElement('div'); simulated.className = 'simulated-message';
+      const simulatedTitle = document.createElement('strong'); simulatedTitle.textContent = t('simulatedTitle');
+      const clinic = state.selectedClinic;
+      const message = document.createElement('p');
+      message.textContent = `${t('successTitle')}\n${clinic ? t(clinic.nameKey) : ''}\n${clinic ? slotText(currentSlot(clinic)) : ''}\n${clinic ? `₹${clinic.price}` : ''}\n${t('bookingCode')}: ${state.bookingCode}`;
+      simulated.append(simulatedTitle, message);
+      wrap.append(heading, text, codeLabel, code, simulated);
+      return wrap;
+    }
+    function render() { updateHeader(); renderInteraction(); }
+
+    function speak(text, rate = 1, listenAfter = true) {
+      if (state.emergency && state.step !== 'emergency') return;
+      if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) {
+        setVoiceState('idle');
+        if (listenAfter) startListening();
+        return;
+      }
+      try {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = languageConfig[state.language || 'en'].voice;
+        utterance.rate = rate;
+        const voices = window.speechSynthesis.getVoices();
+        const preferred = voices.find((voice) => voice.lang && voice.lang.toLowerCase() === utterance.lang.toLowerCase()) || voices.find((voice) => voice.lang && voice.lang.toLowerCase().startsWith(utterance.lang.slice(0, 2).toLowerCase()));
+        if (preferred) utterance.voice = preferred;
+        utterance.onstart = () => setVoiceState('speaking');
+        utterance.onend = () => {
+          if (state.emergency && state.step !== 'emergency') return;
+          if (listenAfter && !state.emergency && state.step !== 'success' && state.step !== 'cancelled' && state.autoListen && state.failures < 3) window.setTimeout(startListening, 300);
+          else if (!state.emergency && state.failures < 3) setVoiceState('idle');
+        };
+        utterance.onerror = () => { if (!state.emergency) setVoiceState('idle'); };
+        window.speechSynthesis.speak(utterance);
+      } catch (_) {
+        setVoiceState('error');
+      }
+    }
+    function stopListening() {
+      if (state.recognition) {
+        try { state.recognition.onend = null; state.recognition.stop(); } catch (_) { /* already stopped */ }
+        state.recognition = null;
+      }
+      clearInterim();
+    }
+    function startListening() {
+      if (state.emergency || state.step === 'success' || state.step === 'cancelled') return;
+      if (!SpeechRecognitionAPI) {
+        setVoiceState('unsupported');
+        if (!state.unsupportedAnnounced) { addMessage('assistant', t('unsupportedText')); state.unsupportedAnnounced = true; }
+        return;
+      }
+      stopListening();
+      try {
+        const recognizer = new SpeechRecognitionAPI();
+        recognizer.lang = state.language ? languageConfig[state.language].recognition : 'en-IN';
+        recognizer.interimResults = true;
+        recognizer.continuous = false;
+        recognizer.maxAlternatives = 1;
+        recognizer.onstart = () => setVoiceState('listening');
+        recognizer.onresult = (event) => {
+          let interim = '';
+          let finalText = '';
+          for (let i = event.resultIndex; i < event.results.length; i += 1) {
+            const phrase = event.results[i][0].transcript;
+            if (event.results[i].isFinal) finalText += `${phrase} `;
+            else interim += phrase;
+          }
+          if (interim) {
+            updateInterim(interim);
+            if (isEmergency(interim)) triggerEmergency(interim);
+          }
+          if (finalText.trim() && !state.emergency) {
+            clearInterim();
+            handleAnswer(finalText.trim(), 'voice');
+          }
+        };
+        recognizer.onerror = (event) => {
+          if (state.emergency || event.error === 'aborted') return;
+          state.recognition = null;
+          clearInterim();
+          if (event.error === 'not-allowed' || event.error === 'service-not-allowed' || event.error === 'audio-capture') {
+            setVoiceState('micDenied');
+            addMessage('assistant', t('micDeniedText'));
+            state.autoListen = false;
+          } else if (event.error === 'no-speech') {
+            handleFailure();
+          } else {
+            setVoiceState('error');
+            addMessage('assistant', t('speechErrorText'));
+            state.autoListen = false;
+          }
+        };
+        recognizer.onend = () => {
+          if (state.recognition === recognizer) state.recognition = null;
+          if (!state.emergency && state.voiceState === 'listening') setVoiceState('idle');
+          clearInterim();
+        };
+        state.recognition = recognizer;
+        recognizer.start();
+      } catch (_) {
+        setVoiceState('error');
+        addMessage('assistant', t('speechErrorText'));
+        state.autoListen = false;
+      }
+    }
+
+    function snapshot() {
+      return {
+        language: state.language, step: state.step,
+        data: JSON.parse(JSON.stringify(state.data)), visibleClinics: [...state.visibleClinics],
+        selectedClinic: state.selectedClinic ? state.selectedClinic.id : null,
+        bookingCode: state.bookingCode, chatLength: $('chatLog').children.length
+      };
+    }
+    function pushHistory() { state.history.push(snapshot()); $('undoButton').disabled = false; }
+    function undoLast() {
+      if (!state.history.length || state.emergency) return;
+      stopListening();
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      const previous = state.history.pop();
+      state.language = previous.language;
+      state.step = previous.step;
+      state.data = previous.data;
+      state.visibleClinics = previous.visibleClinics;
+      state.selectedClinic = CLINICS.find((clinic) => clinic.id === previous.selectedClinic) || null;
+      state.bookingCode = previous.bookingCode;
+      state.failures = 0; state.autoListen = true; state.cancelled = false;
+      while ($('chatLog').children.length > previous.chatLength) $('chatLog').lastElementChild.remove();
+      addMessage('assistant', getPromptForStep());
+      state.currentPrompt = getPromptForStep();
+      render(); speak(state.currentPrompt, 0.9, true);
+    }
+    function clearData() {
+      state.data = { reason: '', ageGroup: '', area: '', time: { day: 'any', part: 'any' }, preference: 'skip' };
+      state.visibleClinics = []; state.selectedClinic = null; state.bookingCode = '';
+      state.history = []; state.failures = 0; state.autoListen = true;
+      state.emergency = false; state.cancelled = false;
+    }
+    function resetConversation() {
+      stopListening();
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      $('chatLog').replaceChildren();
+      clearData();
+    }
+    function startReasonStep(opening = true) {
+      state.step = 'reason'; state.failures = 0; state.autoListen = true;
+      const prompt = opening ? t('greeting') : t('restarted');
+      state.currentPrompt = t('reasonPrompt');
+      addMessage('assistant', prompt);
+      render();
+      speak(prompt, 1, true);
+    }
+    function chooseLanguage(language) {
+      if (!COPY[language]) return;
+      stopListening();
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      if (state.step !== 'language' || state.data.reason || state.data.area) resetConversation();
+      else pushHistory();
+      state.language = language;
+      state.failures = 0; state.autoListen = true; state.unsupportedAnnounced = false;
+      startReasonStep(true);
+    }
+    function restartFlow() {
+      resetConversation();
+      if (!state.language) {
+        state.step = 'language';
+        addMessage('assistant', COPY.en.chooseLanguage);
+        render(); setVoiceState('idle');
+      } else {
+        startReasonStep(false);
+      }
+    }
+    function cancelFlow() {
+      if (state.emergency) return; // Emergency lock can only be cleared by Restart.
+      stopListening();
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      state.emergency = false; state.cancelled = true; state.step = 'cancelled';
+      state.data = { reason: '', ageGroup: '', area: '', time: { day: 'any', part: 'any' }, preference: 'skip' };
+      state.visibleClinics = []; state.selectedClinic = null; state.bookingCode = '';
+      state.history = []; state.autoListen = false;
+      addMessage('assistant', t('cancelled'));
+      render(); setVoiceState('idle');
+    }
+    function triggerEmergency(triggerText = '') {
+      if (state.emergency) return;
+      stopListening();
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      clearInterim();
+      state.emergency = true; state.step = 'emergency'; state.autoListen = false; state.history = [];
+      addMessage('assistant', t('emergencyChat'));
+      render(); setVoiceState('error', t('emergencyTitle'));
+      // The alert is shown immediately; speech is secondary and must never restart listening.
+      speak(t('emergencyText'), 0.95, false);
+      $('talkButton').disabled = true;
+      $('inputForm').classList.add('hidden');
+    }
+    function handleFailure() {
+      if (state.emergency) return;
+      state.failures += 1;
+      const paused = state.failures >= 3;
+      if (paused) state.autoListen = false;
+      const message = paused ? `${t('unclear')} ${t('retryPaused')}` : t('unclear');
+      addMessage('assistant', message);
+      const repeat = paused ? false : true;
+      speak(`${t('unclear')} ${state.currentPrompt || getPromptForStep()}`, 0.8, repeat);
+      if (paused) setVoiceState('error', t('retryPaused'));
+    }
+    function isSkip(text) {
+      return /^(skip|pass|no preference|any|छोड़ें|छोड़ें|रहने दें|नहीं पता|chhodo|chhod do|skip karo)$/i.test(normalize(text));
+    }
+    function parseLanguage(text) {
+      const value = normalize(text);
+      if (/(^| )(hindi|हिंदी|हिन्दी|hindee)( |$)/.test(value)) return 'hi';
+      if (/(^| )(english|अंग्रेजी|अंग्रेज़ी|angrezi)( |$)/.test(value)) return 'en';
+      if (/(^| )(hinglish|हिंग्लिश|hinglish)( |$)/.test(value)) return 'hinglish';
+      return null;
+    }
+    function parseAge(text) {
+      const value = normalize(text);
+      if (isSkip(value)) return 'skip';
+      const number = value.match(/\b\d{1,3}\b/);
+      if (number) { const age = Number(number[0]); if (age < 13) return 'child'; if (age >= 60) return 'senior'; if (age <= 120) return 'adult'; }
+      if (/\b(child|kid|baby|infant|bachcha|baccha|bacha)\b|बच्चा|बच्ची|शिशु/.test(value)) return 'child';
+      if (/\b(adult|grown up|grownup|adult person)\b|वयस्क|जवान/.test(value)) return 'adult';
+      if (/\b(senior|elder|elderly|old person|grandparent|grandmother|grandfather)\b|बुज़ुर्ग|बुजुर्ग|वरिष्ठ|बड़े बुजुर्ग/.test(value)) return 'senior';
+      return null;
+    }
+    function parseArea(text) {
+      const value = String(text || '').trim();
+      const normalized = normalize(value);
+      if (!value || isSkip(normalized)) return null;
+      const pin = value.match(/\b\d{6}\b/);
+      const hasPlaceName = /[a-zA-Z\u0900-\u097F]/.test(value);
+      if (pin || hasPlaceName) return value.slice(0, 90);
+      return null;
+    }
+    function parseTime(text) {
+      const value = normalize(text);
+      if (isSkip(value)) return { day: 'any', part: 'any' };
+      let day = 'any'; let part = 'any';
+      if (/\b(today|aaj)\b|आज/.test(value)) day = 'today';
+      else if (/\b(tomorrow|kal)\b|कल/.test(value)) day = 'tomorrow';
+      if (/\b(morning|subah)\b|सुबह|सवेरे/.test(value)) part = 'morning';
+      else if (/\b(afternoon|dopahar)\b|दोपहर/.test(value)) part = 'afternoon';
+      else if (/\b(evening|shaam|sham)\b|शाम/.test(value)) part = 'evening';
+      else if (/\b(night|raat)\b|रात/.test(value)) part = 'evening';
+      if (day !== 'any' || part !== 'any') return { day, part };
+      return null;
+    }
+    function parsePreference(text) {
+      const value = normalize(text);
+      if (isSkip(value)) return 'skip';
+      if (/\b(nearest|nearby|closest|near|sabse paas|paas wala)\b|नज़दीक|नजदीक|पास/.test(value)) return 'nearest';
+      if (/\b(lowest|low price|cheapest|cheap|affordable|kam paisa|sasta|sasti)\b|कम कीमत|सस्ता|सस्ती|कम दाम/.test(value)) return 'lowest';
+      return null;
+    }
+    function parseYesNo(text) {
+      const value = normalize(text);
+      if (/^(yes|yeah|yep|sure|haan|han|ha|जी हाँ|जी|हाँ|हां|ठीक है|सही|bilkul|theek hai|haan ji)$/.test(value)) return 'yes';
+      if (/^(no|nope|nah|nahi|nahin|नहीं|नही|ना|गलत|not right)$/.test(value)) return 'no';
+      return null;
+    }
+    function parseClinicChoice(text) {
+      const value = normalize(text);
+      const ordinal = /\b(first|1|one|pehla|pahla|ek)\b/.test(value) || value.includes('पहला') || value.includes('प्रथम') ? 0
+        : /\b(second|2|two|doosra|dusra|do)\b/.test(value) || value.includes('दूसरा') || value.includes('दुसरा') ? 1
+        : /\b(third|3|three|teesra|tisra|teen)\b/.test(value) || value.includes('तीसरा') ? 2 : -1;
+      if (ordinal >= 0 && ordinal < state.visibleClinics.length) return ordinal;
+      const englishClinicNames = { 'green-care': 'GreenCare Family Clinic', 'hanamkonda-health': 'Hanamkonda Health Point', 'sri-sai': 'Sri Sai Children and General Clinic', 'warangal-city': 'Warangal City Care', 'aarogyam': 'Aarogyam Community Clinic' };
+      const match = state.visibleClinics.findIndex((clinic) => {
+        const localName = normalize(t(clinic.nameKey));
+        const englishName = normalize(englishClinicNames[clinic.id] || '');
+        return value.length >= 4 && !['clinic', 'health', 'general', 'care'].includes(value) && (localName.includes(value) || value.includes(localName) || englishName.includes(value) || value.includes(englishName) || clinic.id.includes(value.replace(/ /g, '-')));
+      });
+      return match >= 0 ? match : null;
+    }
+    function reviewTimeText() {
+      const { day, part } = state.data.time;
+      if (day === 'today' && part === 'evening') return t('timeTodayEvening');
+      if (day === 'tomorrow' && part === 'morning') return t('timeTomorrowMorning');
+      if (day === 'today' && part === 'morning') return t('timeTodayMorning');
+      if (day === 'tomorrow' && part === 'afternoon') return t('timeTomorrowAfternoon');
+      if (day === 'today' && part === 'afternoon') return t('timeTodayAfternoon');
+      if (day === 'tomorrow' && part === 'evening') return t('timeTomorrowEvening');
+      if (part !== 'any') return t(part);
+      if (day !== 'any') return t(day);
+      return t('timeFlexible');
+    }
+    function getPromptForStep() {
+      const prompts = {
+        language: COPY.en.chooseLanguage, reason: t('reasonPrompt'), age: t('agePrompt'), area: t('areaPrompt'), time: t('timePrompt'), preference: t('preferencePrompt'),
+        review: t('reviewPrompt', { area: state.data.area, reason: state.data.reason, time: reviewTimeText() }),
+        clinic_pick: t('chooseClinicPrompt'),
+        booking_confirm: state.selectedClinic ? t('selectedPrompt', { clinic: t(state.selectedClinic.nameKey), slot: slotText(currentSlot(state.selectedClinic)), price: state.selectedClinic.price }) : t('chooseClinicPrompt')
+      };
+      return prompts[state.step] || '';
+    }
+    function rankClinics() {
+      const time = state.data.time;
+      return [...CLINICS].sort((a, b) => {
+        if (state.data.ageGroup === 'child' && a.pediatric !== b.pediatric) return Number(b.pediatric) - Number(a.pediatric);
+        const timeDifference = slotScore(currentSlot(b), time) - slotScore(currentSlot(a), time);
+        if (timeDifference !== 0) return timeDifference;
+        if (state.data.preference === 'nearest') return a.distance - b.distance;
+        if (state.data.preference === 'lowest') return a.price - b.price;
+        return a.distance - b.distance;
+      }).slice(0, 3);
+    }
+    function showResults() {
+      state.visibleClinics = rankClinics();
+      state.step = 'clinic_pick';
+      const summaries = state.visibleClinics.map((clinic, index) => `${index + 1}. ${t(clinic.nameKey)}, ${clinic.distance.toFixed(1)} kilometres, ${slotText(currentSlot(clinic))}, ₹${clinic.price}${clinic.pediatric ? `, ${t('childFriendly')}` : ''}`).join('. ');
+      const message = `${t('clinicResultsIntro')} ${summaries}. ${t('chooseClinicPrompt')}`;
+      state.currentPrompt = t('chooseClinicPrompt');
+      addMessage('assistant', message);
+      render();
+      speak(message, 1, true);
+    }
+    function goToStep(step, prompt) {
+      state.step = step; state.failures = 0; state.autoListen = true;
+      state.currentPrompt = prompt || getPromptForStep();
+      addMessage('assistant', state.currentPrompt);
+      render();
+      speak(state.currentPrompt, 1, true);
+    }
+    function handleAnswer(rawText, source = 'typed') {
+      if (state.emergency) return;
+      const text = String(rawText || '').trim();
+      if (!text) { handleFailure(); return; }
+      if (isEmergency(text)) { addMessage('user', text); triggerEmergency(text); return; }
+      const parsedText = normalize(text);
+      let parsed = null;
+      switch (state.step) {
+        case 'language': parsed = parseLanguage(text); break;
+        case 'reason': parsed = text.length <= 200 ? text : null; break;
+        case 'age': parsed = parseAge(text); break;
+        case 'area': parsed = parseArea(text); break;
+        case 'time': parsed = parseTime(text); break;
+        case 'preference': parsed = parsePreference(text); break;
+        case 'review': parsed = parseYesNo(text); break;
+        case 'clinic_pick': parsed = parseClinicChoice(text); break;
+        case 'booking_confirm': parsed = parseYesNo(text); break;
+        default: parsed = null;
+      }
+      if (parsed === null) {
+        addMessage('user', text);
+        handleFailure();
+        return;
+      }
+      pushHistory();
+      addMessage('user', text);
+      state.failures = 0; state.autoListen = true;
+      $('textAnswer').value = '';
+      if (state.step === 'language') {
+        state.language = parsed;
+        state.unsupportedAnnounced = false;
+        startReasonStep(true);
+        return;
+      }
+      if (state.step === 'reason') { state.data.reason = parsed; goToStep('age', t('agePrompt')); return; }
+      if (state.step === 'age') { state.data.ageGroup = parsed === 'skip' ? '' : parsed; goToStep('area', t('areaPrompt')); return; }
+      if (state.step === 'area') { state.data.area = parsed; goToStep('time', t('timePrompt')); return; }
+      if (state.step === 'time') { state.data.time = parsed; goToStep('preference', t('preferencePrompt')); return; }
+      if (state.step === 'preference') { state.data.preference = parsed; const prompt = t('reviewPrompt', { area: state.data.area, reason: state.data.reason, time: reviewTimeText() }); goToStep('review', prompt); return; }
+      if (state.step === 'review') {
+        if (parsed === 'no') { state.data = { reason: '', ageGroup: '', area: '', time: { day: 'any', part: 'any' }, preference: 'skip' }; state.visibleClinics = []; state.selectedClinic = null; state.bookingCode = ''; startReasonStep(false); return; }
+        showResults(); return;
+      }
+      if (state.step === 'clinic_pick') {
+        state.selectedClinic = state.visibleClinics[parsed];
+        const prompt = t('selectedPrompt', { clinic: t(state.selectedClinic.nameKey), slot: slotText(currentSlot(state.selectedClinic)), price: state.selectedClinic.price });
+        goToStep('booking_confirm', prompt); return;
+      }
+      if (state.step === 'booking_confirm') {
+        if (parsed === 'no') { state.selectedClinic = null; showResults(); return; }
+        // The simulated booking code is created only after an explicit final YES.
+        state.bookingCode = `CV-${String(Math.floor(100000 + Math.random() * 900000))}`;
+        state.step = 'success'; state.autoListen = false;
+        addMessage('assistant', `${t('successText')} ${t('bookingCode')}: ${state.bookingCode}`);
+        render(); speak(`${t('successText')} ${t('bookingCode')} ${state.bookingCode}`, 1, false); return;
+      }
+    }
+
+    // Event wiring
+    $('languagePicker').addEventListener('click', (event) => {
+      const button = event.target.closest('button[data-language]');
+      if (button) chooseLanguage(button.dataset.language);
+    });
+    $('talkButton').addEventListener('click', () => {
+      if (state.emergency) return;
+      state.failures = 0; state.autoListen = true;
+      if (state.voiceState === 'listening') { stopListening(); setVoiceState('idle'); }
+      else startListening();
+    });
+    $('inputForm').addEventListener('submit', (event) => {
+      event.preventDefault();
+      if (state.emergency) return;
+      const value = $('textAnswer').value;
+      if (value.trim()) handleAnswer(value, 'typed');
+    });
+    $('undoButton').addEventListener('click', undoLast);
+    $('cancelButton').addEventListener('click', cancelFlow);
+    $('restartButton').addEventListener('click', restartFlow);
+
+    // Initial state: language can be selected by touch or by saying its name after pressing the mic.
+    setVoiceState('idle');
+    render();
+    $('welcomeMessage').textContent = COPY.en.chooseLanguage;
+  </script>
+</body>
+</html>
